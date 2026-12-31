@@ -55,16 +55,17 @@ function rep:GetAttribute(k) if k=='Version' then return 'v1' end end
 local rs={Heartbeat=signal(),BindToRenderStep=function() end,UnbindFromRenderStep=function() end}
 local idleModule={}
 rep.Client=folder({Modules=folder({AntiAFK=idleModule})})
-local idleFn,foreignFn=function() end,function() end
-local function idleConnection(fn,enabled)
-    local c={Function=fn,Enabled=enabled}
+local idleThread,foreignThread={env={}},{env={}}
+local function idleConnection(enabled,thread)
+    local c={Enabled=enabled,Thread=thread}
     function c:Disable() self.Enabled=false end
     function c:Enable() self.Enabled=true end
     return c
 end
-local idleHeartbeat,idlePlayer,unrelated,alreadyDisabled=idleConnection(idleFn,true),idleConnection(idleFn,true),idleConnection(foreignFn,true),idleConnection(idleFn,false)
+local idleHeartbeat,idlePlayer,unrelated,alreadyDisabled=idleConnection(true,idleThread),idleConnection(true,idleThread),idleConnection(true,foreignThread),idleConnection(false,idleThread)
 local function getconnections(s) return s==rs.Heartbeat and {idleHeartbeat,unrelated,alreadyDisabled} or {idlePlayer} end
-local function getfenv(fn) return {script=fn==foreignFn and {} or idleModule} end
+local function getscriptenvs() return {[idleModule]=idleThread.env} end
+local function gettenv(thread) return thread.env end
 local http={GenerateGUID=function() return 'lifecycle-ticket' end,JSONEncode=function() return '{}' end}
 local services={Players={LocalPlayer=player,GetPlayers=function() return table.create(10,player) end},RunService=rs,ReplicatedStorage=rep,HttpService=http,TeleportService={TeleportInitFailed=signal()},PathfindingService={}}
 local game={JobId='current',GetService=function(_,k) return services[k] end,IsLoaded=function() return true end}

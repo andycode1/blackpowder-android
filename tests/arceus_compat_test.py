@@ -19,16 +19,19 @@ for line in bundle.splitlines():
     if 'filtergc(' in line and 'pcall(filtergc' not in line:
         assert 'if type(filtergc)' in line, f'unchecked filtergc call: {line.strip()}'
 
-# getconnections/getfenv idle suppression is optional and never required to run.
-assert "if type(getconnections)~='function' or type(getfenv)~='function' then" in runtime
-assert 'pcall(getconnections,signal)' in runtime
-assert 'pcall(getfenv,fn)' in runtime
+# Idle suppression uses only documented Arceus X functions.
+assert 'getfenv(' not in runtime, 'getfenv is not in the Arceus X API'
+assert 'getfenv(' not in bundle, 'getfenv is not in the Arceus X API'
+assert 'syn' not in runtime and 'syn' not in (root / 'webhook_runtime.luau').read_text()
+assert 'getscriptenvs' in runtime and 'gettenv' in runtime and 'getconnections' in runtime
+assert 'pcall(gettenv,connection.Thread)' in runtime
 
 # Global bootstrap and webhook lookup must not assume getgenv exists.
 assert "type(getgenv)=='function' and getgenv()" in runtime
 assert "type(getgenv)=='function' and getgenv()" in (root / 'webhook_runtime.luau').read_text()
+assert 'setfpscap(' not in mobile and 'getfpscap(' not in mobile
 
 # Mobile performance path uses only replicated game properties and restores them.
 assert 'SavedQualityLevel' in mobile and 'GlobalShadows' in mobile
 assert 'DescendantAdded:Connect' not in mobile and ':Connect(' not in mobile
-print('Arceus X compatibility checks passed: no fps/fflag hooks, guarded filtergc/getconnections/getfenv/getgenv')
+print('Arceus X compatibility checks passed: documented API only, no fps/fflag hooks, no getfenv/syn assumptions')

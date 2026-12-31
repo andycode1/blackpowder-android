@@ -71,18 +71,30 @@ return function(parts,carry)
             for connection in pairs(pausedIdle) do pcall(function() connection:Enable() end) end
             pausedIdle={};state.idleSuppressed=0;return
         end
-        if type(getconnections)~='function' or type(getfenv)~='function' then state.idleStatus='Executor cannot manage game idle callbacks';return end
+        -- Arceus X documented API path: getconnections + gettenv, with
+        -- getscriptenvs/getsenv to resolve the game's AntiAFK module env.
+        -- No getfenv: it is absent from the Arceus X API surface.
+        if type(getconnections)~='function' then state.idleStatus='Executor cannot manage game idle callbacks';return end
         local client=Rep:FindFirstChild('Client');local modules=client and client:FindFirstChild('Modules')
         local module=modules and modules:FindFirstChild('AntiAFK')
         if not module then return end
+        local moduleEnv
+        if type(getscriptenvs)=='function' then
+            local ok,map=pcall(getscriptenvs)
+            if ok and type(map)=='table' then moduleEnv=map[module] end
+        end
+        if not moduleEnv and type(getsenv)=='function' then
+            local ok,env=pcall(getsenv,module)
+            if ok and type(env)=='table' then moduleEnv=env end
+        end
+        if not moduleEnv or type(gettenv)~='function' then state.idleStatus='Executor cannot inspect game idle callback environments';return end
         for _,signal in ipairs({RS.Heartbeat,player.Idled}) do
             local listed,connections=pcall(getconnections,signal)
             if listed and type(connections)=='table' then
                 for _,connection in ipairs(connections) do
-                    local fn=connection.Function
-                    if connection.Enabled==true and type(fn)=='function' then
-                        local ok,environment=pcall(getfenv,fn)
-                        if ok and type(environment)=='table' and environment.script==module then
+                    if connection.Enabled==true and connection.Thread then
+                        local ok,env=pcall(gettenv,connection.Thread)
+                        if ok and env==moduleEnv then
                             local disabled=pcall(function() connection:Disable() end)
                             if disabled then pausedIdle[connection]=true end
                         end
@@ -124,7 +136,7 @@ return function(parts,carry)
     end
     local function queueResume()
         if resumeQueued then return true end
-        local queue=queue_on_teleport or (type(syn)=='table' and syn.queue_on_teleport)
+        local queue=queue_on_teleport
         if type(queue)~='function' then return false,'queue_on_teleport unavailable; continuous hopping requires executor support' end
         local ok,result=pcall(function() queue(bootstrap()) end)
         if ok then resumeQueued=true end
