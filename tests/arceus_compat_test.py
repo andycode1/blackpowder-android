@@ -7,10 +7,12 @@ mobile = (root / 'mobile_runtime.luau').read_text()
 builder = (root / 'gb_builder.lua').read_text()
 runtime = (root / 'endless_runtime.luau').read_text()
 
-# Arceus X docs list no setfpscap/getfpscap or fast-flag writers.
-for banned in ('setfpscap(', 'getfpscap(', 'setfflag(', 'getfflag('):
+# Arceus X docs document setfpscap/getfpscap; fast-flag writers are avoided.
+for banned in ('setfflag(', 'getfflag('):
     assert banned not in bundle, f'unsupported executor call in bundle: {banned}'
     assert banned not in mobile, f'unsupported executor call in mobile runtime: {banned}'
+assert 'pcall(setfpscap,60)' in mobile and 'pcall(getfpscap)' in mobile
+assert 'pcall(setfpscap,oldFpsCap)' in mobile
 
 # filtergc is absent on Arceus X: every use must be feature-detected and pcall'd.
 assert "if type(filtergc)~='function' then return nil end" in builder
@@ -29,9 +31,9 @@ assert 'pcall(gettenv,connection.Thread)' in runtime
 # Global bootstrap and webhook lookup must not assume getgenv exists.
 assert "type(getgenv)=='function' and getgenv()" in runtime
 assert "type(getgenv)=='function' and getgenv()" in (root / 'webhook_runtime.luau').read_text()
-assert 'setfpscap(' not in mobile and 'getfpscap(' not in mobile
+assert 'setfpscap' in mobile and 'getfpscap' in mobile
 
 # Mobile performance path uses only replicated game properties and restores them.
 assert 'SavedQualityLevel' in mobile and 'GlobalShadows' in mobile
 assert 'DescendantAdded:Connect' not in mobile and ':Connect(' not in mobile
-print('Arceus X compatibility checks passed: documented API only, no fps/fflag hooks, no getfenv/syn assumptions')
+print('Arceus X compatibility checks passed: documented API only, no fflag hooks, no getfenv/syn assumptions')

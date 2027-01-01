@@ -12,7 +12,7 @@ Every executor API used by the bundle is matched to the documented Arceus X surf
 
 - **Documented functions used:** `getgenv`, `loadstring`, `writefile`, `readfile`, `getconnections`, `getscriptenvs`, `getsenv`, `gettenv`, `filtergc`, `queue_on_teleport`, `request` / `http_request`, `Drawing`, `game:HttpGet`.
 - **Idle suppression:** uses the documented Arceus path — `getconnections` + `gettenv(connection.Thread)` with module environment from `getscriptenvs` / `getsenv` (no `getfenv`, which is absent from the Arceus X API).
-- **No fast-flag or FPS-cap hooks:** `setfpscap`, `getfpscap`, `setfflag`, and `getfflag` are never called. Mobile changes only `UserGameSettings.SavedQualityLevel` and `Lighting.GlobalShadows`, restores both on stop/reload, and performs no scene sweep or per-part rewrite.
+- **Ultra-low mobile graphics + 60 FPS request:** uses the documented Arceus X `getfpscap`/`setfpscap` pair verified by `pcall` to request 60 FPS and restores the old cap on stop. Sets `SavedQualityLevel` to lowest, disables global shadows, environment diffuse/specular, shadow softness, water reflection, terrain effects, particle emitters, trails, beams, smoke, fire, sparkles, dynamic lights, post-processing effects, atmosphere haze, and clouds via one bounded `workspace:QueryDescendants` call. Every changed property is restored on stop. No `setfflag`/`getfflag` and no per-part rewrite or descendant listener.
 - **`filtergc` optional and guarded:** every lookup is wrapped in `pcall` and feature-detected; building still uses the Hammer `RemoteEvent`, and missing weapon controllers only skip cosmetic animations.
 - **Hardened optional APIs:** `queue_on_teleport` absence reports a clear status rather than erroring; `writefile`/`readfile` persistence is guarded; webhook HTTP is optional; `Drawing` ESP falls back to native threat markers when unavailable.
 - **No legacy executor names:** no `getfenv` call and no `syn` fallback.
@@ -25,7 +25,7 @@ Upload/execute `endless runner.lua` directly, or use `loader.lua` with a URL you
 loadstring(game:HttpGet("https://raw.githubusercontent.com/andycode1/blackpowder-android/main/loader.lua"))()
 ```
 
-No config block is needed. The loader sets mobile defaults automatically before fetching the standalone runner.
+No config block is needed. The loader sets mobile defaults automatically before fetching the standalone runner. For a webhook, uncomment the two `getgenv().GBWebhook...` lines in your auto-execute file and insert your URL — lines starting with `--` are comments and do nothing.
 
 This repository is public, so the raw URL works directly from Arceus X without authentication. Arceus X supports `game:HttpGet` and `loadstring` per its docs. Updates pushed to `main` are picked up the next time the loader runs.
 

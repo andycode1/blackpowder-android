@@ -5,8 +5,13 @@ return function(runner,carry)
     local data=carry.data or {started=os.time(),earned=0,buckets={}}
     local s={status='Webhook disabled',sent=0,data=data};local busy,stopped=false,false
     local lastSend,lastSample=-math.huge,-math.huge;local failures,nextSend=0,0;local killed=false
-    -- Arceus X documents request/http_request as aliases; legacy fallback removed.
+    -- Arceus X documents request/http_request as aliases; also accept the
+    -- documented http library exposed on getgenv().
+    local httpLib=type(e.http)=='table' and e.http or nil
     local requestFunction=request or http_request
+        or (httpLib and type(httpLib.request)=='function' and httpLib.request)
+        or (type(e.request)=='function' and e.request)
+        or (type(e.http_request)=='function' and e.http_request)
     local valid=type(url)=='string' and (url:match('^https://discord%.com/api/webhooks/%d+/[%w_%-]+$')
         or url:match('^https://discordapp%.com/api/webhooks/%d+/[%w_%-]+$'))
     local function finite(n) return type(n)=='number' and n==n and math.abs(n)<math.huge end

@@ -12,6 +12,7 @@ parts.mobile=[====[return function(options)
     local s={active=(mobile or options.test==true) and options.enabled~=false,mobile=mobile,changed=0,renderDisabled=false,status='Desktop unchanged'}
     e.GBMobilePerformance=s
     local saved=setmetatable({},{__mode='k'});local stopped=false
+    local oldFpsCap,fpsCapApplied=nil,false
     local function set(object,key,value)
         pcall(function()
             local properties=saved[object];if not properties then properties={};saved[object]=properties end
@@ -24,19 +25,52 @@ parts.mobile=[====[return function(options)
         for object,properties in saved do
             for key,record in properties do pcall(function() if object[key]==record.applied then object[key]=record.original end end) end
         end
+        if fpsCapApplied and type(setfpscap)=='function' and oldFpsCap then pcall(setfpscap,oldFpsCap) end
+        fpsCapApplied=false
         e.GBMobileLowActive=nil;s.active=false;s.status='Restored'
         if e.GBMobilePerformance==s then e.GBMobilePerformance=nil end
     end
     if not s.active then return s end
-    e.GBMobileLowActive=true;s.status='Mobile lightweight mode; world visible'
-    -- Arceus X: never write fast flags or call setfpscap/getfpscap. Those go
-    -- through executor hooks that differ per build. Only two ordinary
-    -- replicated service properties are changed, and both are restored.
+    e.GBMobileLowActive=true;s.status='Ultra-low mobile mode active'
+    -- Arceus X documented APIs. Request 60 FPS only through the documented
+    -- getfpscap/setfpscap pair, always guarded and restored on stop.
+    if type(getfpscap)=='function' then
+        local ok,value=pcall(getfpscap)
+        if ok and type(value)=='number' and value==value then oldFpsCap=value end
+    end
+    if type(setfpscap)=='function' then
+        local ok=pcall(setfpscap,60)
+        if ok then fpsCapApplied=true;s.fpsCap=60 end
+    end
+    -- Lowest replicated game quality, no global shadows, no fancy lighting.
     pcall(function() set(UserSettings():GetService('UserGameSettings'),'SavedQualityLevel',Enum.SavedQualitySetting.QualityLevel1) end)
-    set(game:GetService('Lighting'),'GlobalShadows',false)
-    -- No scene-wide traversal, per-part writes or DescendantAdded listener.
-    -- Keep rendering, textures and normal effects visible. Cosmetic overlay
-    -- work is skipped by the loader, and background planning is throttled.
+    local lighting=game:GetService('Lighting')
+    set(lighting,'GlobalShadows',false)
+    set(lighting,'EnvironmentDiffuseScale',0)
+    set(lighting,'EnvironmentSpecularScale',0)
+    set(lighting,'ShadowSoftness',0)
+    -- One bounded engine-side query. No per-part rewrite, no descendant listener.
+    local ok,objects=pcall(function() return workspace:QueryDescendants('ParticleEmitter,Trail,Beam,Smoke,Fire,Sparkles,PointLight,SpotLight,SurfaceLight,BloomEffect,BlurEffect,ColorCorrectionEffect,DepthOfFieldEffect,SunRaysEffect,Atmosphere,Clouds') end)
+    if ok and type(objects)=='table' then
+        for _,object in ipairs(objects) do
+            local class=object.ClassName
+            if class=='Atmosphere' then
+                set(object,'Density',0);set(object,'Haze',0);set(object,'Glare',0)
+            elseif class=='Clouds' then
+                set(object,'Enabled',false)
+            elseif class=='PointLight' or class=='SpotLight' or class=='SurfaceLight'
+                or class=='ParticleEmitter' or class=='Trail' or class=='Beam'
+                or class=='Smoke' or class=='Fire' or class=='Sparkles'
+                or class=='BloomEffect' or class=='BlurEffect' or class=='ColorCorrectionEffect'
+                or class=='DepthOfFieldEffect' or class=='SunRaysEffect' then
+                set(object,'Enabled',false)
+            end
+        end
+    end
+    pcall(function()
+        local terrain=workspace:FindFirstChildOfClass('Terrain')
+        if terrain then set(terrain,'WaterReflectance',0);set(terrain,'WaterTransparency',1) end
+    end)
     s.scanComplete=true
     return s
 end
@@ -50,8 +84,13 @@ parts.webhook=[====[return function(runner,carry)
     local data=carry.data or {started=os.time(),earned=0,buckets={}}
     local s={status='Webhook disabled',sent=0,data=data};local busy,stopped=false,false
     local lastSend,lastSample=-math.huge,-math.huge;local failures,nextSend=0,0;local killed=false
-    -- Arceus X documents request/http_request as aliases; legacy fallback removed.
+    -- Arceus X documents request/http_request as aliases; also accept the
+    -- documented http library exposed on getgenv().
+    local httpLib=type(e.http)=='table' and e.http or nil
     local requestFunction=request or http_request
+        or (httpLib and type(httpLib.request)=='function' and httpLib.request)
+        or (type(e.request)=='function' and e.request)
+        or (type(e.http_request)=='function' and e.http_request)
     local valid=type(url)=='string' and (url:match('^https://discord%.com/api/webhooks/%d+/[%w_%-]+$')
         or url:match('^https://discordapp%.com/api/webhooks/%d+/[%w_%-]+$'))
     local function finite(n) return type(n)=='number' and n==n and math.abs(n)<math.huge end
