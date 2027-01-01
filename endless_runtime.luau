@@ -57,13 +57,15 @@ return function(parts,carry)
     local mobileEnabled=env.GBMobileLowMode
     if mobileEnabled==nil then mobileEnabled=carry.mobileLowMode end
     state.mobileLowMode=mobileEnabled~=false
-    if parts.mobile then
-        local ok,part=pcall(function() return assert(loadstring(parts.mobile))()({enabled=state.mobileLowMode}) end)
-        if ok then ownedMobile=part;state.performance=part else errorAt('mobile','Mobile optimization unavailable') end
-    end
-    if parts.webhook then
-        local ok,part=pcall(function() return assert(loadstring(parts.webhook))()(state,carry.telemetry or {}) end)
-        if ok then state.telemetry=part else errorAt('telemetry','Reporting unavailable') end
+    local function setupOptionalRuntime()
+        if parts.mobile and not ownedMobile then
+            local ok,part=pcall(function() return assert(loadstring(parts.mobile))()({enabled=state.mobileLowMode}) end)
+            if ok then ownedMobile=part;state.performance=part else errorAt('mobile','Mobile optimization unavailable') end
+        end
+        if parts.webhook and not state.telemetry then
+            local ok,part=pcall(function() return assert(loadstring(parts.webhook))()(state,carry.telemetry or {}) end)
+            if ok then state.telemetry=part else errorAt('telemetry','Reporting unavailable') end
+        end
     end
     local pausedIdle={}
     local function manageIdle(enabled)
@@ -326,8 +328,12 @@ return function(parts,carry)
     end
     task.spawn(function()
         if not game:IsLoaded() then game.Loaded:Wait() end
-        local browser=Rep:WaitForChild('ServerBrowserEvent',45)
-        if not browser or not active() then state.status='server browser unavailable';return end
+        -- Auto-execute safety: only touch mobile settings or game APIs once
+        -- this is actually Blackpowder. Unrelated games exit with no changes.
+        local browser=Rep:WaitForChild('ServerBrowserEvent',15)
+        if not browser then state.destroy();state.status='not Blackpowder; stopped';return end
+        if not active() then return end
+        setupOptionalRuntime()
         listen(player.CharacterAdded,bindLife)
         listen(player.OnTeleport,function(teleportState)
             if teleportState==Enum.TeleportState.Started and active() then

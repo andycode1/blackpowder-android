@@ -29,6 +29,12 @@ No config block is needed. The loader sets mobile defaults automatically before 
 
 This repository is private, matching the source repo. If your executor cannot fetch private GitHub raw URLs, execute the local `endless runner.lua` file directly or host `loader.lua` + `endless runner.lua` at a reachable URL and update the loader line. Arceus X supports `game:HttpGet` and `loadstring` per its docs.
 
+## Auto-execute folder
+
+Put **`endless runner.lua`** directly in the executor's auto-execute folder. Do not put `loader.lua` there if the executor cannot fetch the private GitHub raw URL.
+
+Auto-execute safety: after `game:IsLoaded()` the runner waits up to 15 seconds for Blackpowder's `ReplicatedStorage.ServerBrowserEvent`. If it is not present (any other game), the runner shuts down without changing graphics settings, without connecting game listeners, and leaves `GBEndlessRunner.status = 'not Blackpowder; stopped'`. Mobile settings and webhook setup only start after the game is confirmed.
+
 ## Optional overrides (not required)
 
 Only set these if you want to change defaults. Skip this entire section on mobile.
